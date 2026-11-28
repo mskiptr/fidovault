@@ -9,7 +9,7 @@ readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["COPYING"]
 dynamic = ["version", "description"]
-dependencies = ["cryptography", "fido2 >=2.0.0"]
+dependencies = ["cryptography", "fido2 >=2.0.0", "pynentry"]
 
 [project.urls]
 homepage = "https://github.com/tmo1/fidovault/"
@@ -19,5 +19,5 @@ changelog = "https://github.com/tmo1/fidovault/blob/master/CHANGELOG.md"
 funding = "https://ko-fi.com/thomasmore"
 
 [project.scripts]
-fidovault = "fidovault:main"
+fidovault-pinentry-gnome3 = "fidovault:main"
 

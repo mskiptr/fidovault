@@ -1,4 +1,85 @@
-# FidoVault
+# FidoVault pinentry-gnome3 – a hacky throwaway fork
+
+This branch contains a quick-and-dirty fork of FidoVault 0.3.0
+that uses `pinentry` for displaying certain prompts and error messages.
+While it should be functional with any `pinentry` implementation,
+it relies on some out-of-spec behavior of `pinentry-gnome3`
+that's shipped with the Cinnamon Desktop on
+[LMDE 7](https://linuxmint.com/download_lmde.php).
+
+Moreover, the displayed messages are all in Polish.
+They instruct the user to first enter the PIN
+and then to tap the authenticator device.
+Appropriate explanations are shown after:
+
+- an empty PIN is entered
+- an incorrect PIN is entered
+- the device locks itself after too many attempts and needs to be power-cycled
+- the user okays a message when it makes no sense to do so
+
+On non-fatal failures, operations are retried:
+if the user doesn't input the PIN correctly or if user verification times out,
+the program will not quit and another attempt will be made.
+The user can always cancel the prompt, which terminates the program.
+
+The supporting files can be used to automatically ask the user for their PIN,
+decrypt a vault, and use the secret inside to unlock a KeePassXC database –
+all as soon as the authenticator device is plugged in
+(and then close all of it once the device is unplugged).
+
+## Installation
+
+First install the tools we'll be using (Git is for installing this fork)
+and create a vault holding the passphrase to the KeePassXC database.
+Additional password is not supported and user verification is assumed.
+(Though I guess if there's no user verification that part will just be skipped.)
+
+```
+$ apt install keepassxc pipx git
+$ pipx ensurepath
+$ pipx install fidovault
+$ mkdir -p ~/.local/state/fidovault/
+$ fidovault --init --vault ~/.local/state/fidovault/keepass.ini
+```
+
+Now install the `fidovault-pinentry-gnome3` executable system-wide.
+Then install the two supporting files (tweaking them beforehand if it's needed).
+
+```
+$ sudo pipx ensurepath
+$ sudo pipx install --global 'git+https://github.com/mskiptr/fidovault.git@pinentry-gnome3'
+$ sudo install -Dm755 keepassxc-fidovault-pinentry.sh /usr/local/bin/keepassxc-fidovault-pinentry
+$ sudo install -Dm644 keepassxc-fidovault-pinentry.service /usr/local/lib/systemd/user/keepassxc-fidovault-pinentry.service
+$ systemctl --user enable keepassxc-fidovault-pinentry.service
+```
+
+- the `.service` relies on the graphical environment being accessible;
+  if stuff doesn't work, check if things like `DISPLAY`, `XAUTHORITY`, etc.
+  [are being plumbed through correctly](https://wiki.archlinux.org/title/Systemd/User#DISPLAY_and_XAUTHORITY).
+- if you see assertion errors, set the pinentry executable explicitly:
+  `PynEntry(pinentry='/usr/bin/pinentry-…', ...)` – there's a bug in there
+
+## TODO
+
+- there's still no special message if the device gets locked permanently
+- `smartard.target` works well if no similar device is ever connected;
+  maybe we could have something more specific, yet still somewhat elegant?
+  - rel: <https://stackoverflow.com/questions/73148448/how-to-start-systemd-user-service-when-device-is-removed-and-stop-it-when-devic>
+  - rel: <https://unix.stackexchange.com/questions/790915/how-to-automatically-start-a-gui-application-when-plugging-in-a-usb-device>
+  - rel: <https://unix.stackexchange.com/questions/528803/systemd-doesnt-stop-the-service-when-the-device-is-removed>
+  - rel: <https://man.archlinux.org/man/systemd.device.5>
+- make the different features more suitable for FidoVault upstream
+- describe recommended KeePassXC settings
+- is pkill (and all other dependencies) installed by default?
+- unstash and commit the Guix changes
+- figure out why this version conflicts with the original,
+  even if I rename the package
+- lint the files with shellcheck and stuff
+- keepass database location is user-specific, but it's installed globally
+- figure out that `PynEntry` bug
+- fix that ugly `Thread` hack
+
+## Original README
 
 ![GitHub Release](https://img.shields.io/github/v/release/tmo1/fidovault)
 ![GitHub Release Date - Published_At](https://img.shields.io/github/release-date/tmo1/fidovault)
