@@ -287,6 +287,7 @@ def decrypt_token(vault, key):
             print_tty(f"Trying to decode token using '{key_name}' key section ...")
             secret = get_hmac_secret(vault[key_name], client)
             if secret is None: return None
+            print_tty(f"Secret obtained from device")
             if vault[key_name].getboolean("password"):
                 secret += get_password(False)
             phc = vault[key_name]["phc"].split("$")
