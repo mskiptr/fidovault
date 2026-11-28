@@ -72,22 +72,46 @@ from fido2.ctap2.extensions import HmacSecretExtension
 from fido2.hid import CtapHidDevice
 from fido2.utils import sha256
 from fido2.webauthn import UserVerificationRequirement
+from pynentry import PynEntry, PinEntryCancelled
+from threading import Thread
+import threading
 
-__version__ = "0.3.0"
+__version__ = "0.3.0+pinentry.gnome3"
 ORIGIN = 'example.com'
+
+pin = None
+pinentry = None
 
 
 class CliInteraction(UserInteraction):
-    def __init__(self):
-        self._pin = None
-
     def prompt_up(self):
-        print_tty("Touch your authenticator now ...")
+        def tap_your_authenticator_now():
+            global pinentry
+            print_tty("Touch your authenticator now ...")
+            # pinentry-gtk doesn't show this:
+            pinentry.prompt = "Dotknij klucza bezpieczeństwa"
+            pinentry.description = ("Na podłączonym do komputera kluczu bezpieczeństwa " +
+                                    "powinien migać teraz przycisk. " +
+                                    "Dotknij go, aby potwierdzić operację.")
+            try:
+                while True:
+                    pinentry.show_message()
+                    # pinentry-gtk doesn't show this:
+                    pinentry.error_text = "dotknij migającego przycisku albo anuluj operację"
+                    print_tty("User Verifiaction prompt unexpectedly OKed by user")
+            except PinEntryCancelled:
+                print_tty("User Verification cancelled by the user")
+                thread.interrupt_main()
+        if threading.active_count() == 1:
+            Thread(target=tap_your_authenticator_now, daemon=True).start()
 
     def request_pin(self, permissions, rd_id):
-        if not self._pin:
-            self._pin = getpass("Enter PIN: ")
-        return self._pin
+        global pin
+        global pinentry
+        if not pin:
+            print_tty("PIN prompt created")
+            pin = pinentry.get_pin()
+        return pin
 
     def request_uv(self, permissions, rd_id):
         print_tty("User Verification required")
@@ -197,15 +221,57 @@ def get_hmac_secret(key_section, client):
         "user-verification") else UserVerificationRequirement.DISCOURAGED
     salt = base64.standard_b64decode(key_section["hmac-secret-salt"])
     allow_list = [{"type": "public-key", "id": base64.standard_b64decode(key_section["credential"])}]
-    try:
-        result = client.get_assertion(
-            {"rpId": ORIGIN, "challenge": os.urandom(12), "allowCredentials": allow_list,
-             "userVerification": user_verification, "extensions": {
-                "hmacGetSecret": {"salt1": salt}}}).get_response(0)
-    except ClientError as ce:
-        print_tty(ce.cause)
-        return None
-    return result.client_extension_results["hmacGetSecret"]["output1"].encode()
+    with PynEntry(timeout=0) as p:
+        global pin
+        global pinentry
+        assert pinentry is None
+        pinentry = p
+        pinentry.prompt = "Podaj PIN"
+        pinentry.description = "klucz bezpieczeństwa wymaga kodu PIN"
+        while True:
+            try:
+                result = client.get_assertion(
+                    {"rpId": ORIGIN, "challenge": os.urandom(12), "allowCredentials": allow_list,
+                     "userVerification": user_verification, "extensions": {
+                        "hmacGetSecret": {"salt1": salt}}}).get_response(0)
+                return result.client_extension_results["hmacGetSecret"]["output1"].encode()
+            except ClientError as ce:
+                if ce.cause == "PIN required but not provided":
+                    pin = None # this is unnecessary, since (not "") is True
+                    print_tty("Empty PIN entered")
+                    pinentry.error_text = "podano pusty PIN (wpisz kod PIN w polu powyżej)"
+                    continue
+                elif ce.cause.code == CtapError.ERR.OPERATION_DENIED:
+                    print_tty("Waiting for touch timed out")
+                    # To display an error (or ask the user if they want to try again)
+                    # we would need to kill the current pinentry and spawn a new one.
+                    # This should be somewhat doable since if the pinentry process dies
+                    # the thread started in prompt_up() will soon be killed as well.
+                    # But we can also just try again – we have the PIN already:
+                    continue
+                elif ce.cause.code == CtapError.ERR.PIN_INVALID:
+                    pin = None
+                    print_tty("Invalid PIN entered")
+                    pinentry.error_text = "błędny kod PIN"
+                    continue
+                elif ce.cause.code == CtapError.ERR.PIN_AUTH_BLOCKED:
+                    print_tty("Too many attempts (device temporarily locked)")
+                    # pinentry-gtk doesn't show this:
+                    pinentry.prompt = "Klucz tymczasowo zablokowany"
+                    pinentry.description = ("Aby spróbować ponownie, " +
+                                            "odłącz klucz bezpieczeństwa od komputera, " +
+                                            "a następnie podłącz go jeszcze raz.")
+                    # pinentry-gtk doesn't show this:
+                    pinentry.error_text = "podano błędny PIN zbyt wiele razy z rzędu"
+                    try:
+                        pinentry.show_message()
+                    except PinEntryCancelled:
+                        print_tty("Device locked prompt cancelled")
+                else:
+                    print_tty(ce.cause)
+            except PinEntryCancelled:
+                print_tty("PIN prompt cancelled")
+            return None
 
 
 def derive_key(secret, salt, kdf_parameters):

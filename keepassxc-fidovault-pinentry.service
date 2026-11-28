@@ -1,0 +1,11 @@
+[Unit]
+Description=KeePassXC opened with FidoVault and pinentry
+StopWhenUnneeded=yes
+After=smartcard.target
+
+[Install]
+WantedBy=smartcard.target
+
+[Service]
+Type=simple
+ExecStart=keepassxc-fidovault-pinentry
