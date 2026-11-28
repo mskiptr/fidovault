@@ -164,7 +164,7 @@ def add_key_section(vault, token, kdf_parameters):
             default_key_name = f"Key {n}"
             if default_key_name not in vault.sections(): break
             n += 1
-        key_name = input(f"Enter name for this key section: (default is '{default_key_name}')") or default_key_name
+        key_name = input(f"Enter name for this key section (default is '{default_key_name}'): ") or default_key_name
         if key_name in vault.sections():
             print_tty(
                 f"'{vault}' already contains a key section named '{key_name}' - please choose a different name")
@@ -172,7 +172,7 @@ def add_key_section(vault, token, kdf_parameters):
     user_verification = input_boolean(
         "Perform user verification when using this key section?", True)
     password = input_boolean(
-        "Combine password with FIDO2 hmac-secret when using this key section?", True)
+        "Also use a password for this key section? (combined with FIDO2 hmac-secret)", True)
     vault[key_name] = {"credential": base64.standard_b64encode(credential.credential_id).decode(),
                        "user-verification": user_verification,
                        "password": password,
