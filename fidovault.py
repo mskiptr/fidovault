@@ -75,6 +75,7 @@ from fido2.webauthn import UserVerificationRequirement
 from pynentry import PynEntry, PinEntryCancelled
 from threading import Thread
 import threading
+import _thread
 
 __version__ = "0.3.0+pinentry.gnome3"
 ORIGIN = 'example.com'
@@ -93,15 +94,13 @@ class CliInteraction(UserInteraction):
             pinentry.description = ("Na podłączonym do komputera kluczu bezpieczeństwa " +
                                     "powinien migać teraz przycisk. " +
                                     "Dotknij go, aby potwierdzić operację.")
-            try:
-                while True:
-                    pinentry.show_message()
-                    # pinentry-gtk doesn't show this:
-                    pinentry.error_text = "dotknij migającego przycisku albo anuluj operację"
-                    print_tty("User Verifiaction prompt unexpectedly OKed by user")
-            except PinEntryCancelled:
+            while pinentry.get_confirm():
+                print_tty("User Verifiaction prompt unexpectedly OKed by user")
+                # pinentry-gtk doesn't show this:
+                pinentry.error_text = "dotknij migającego przycisku albo anuluj operację"
+            else:
                 print_tty("User Verification cancelled by the user")
-                thread.interrupt_main()
+                _thread.interrupt_main()
         if threading.active_count() == 1:
             Thread(target=tap_your_authenticator_now, daemon=True).start()
 
@@ -263,9 +262,18 @@ def get_hmac_secret(key_section, client):
                                             "a następnie podłącz go jeszcze raz.")
                     # pinentry-gtk doesn't show this:
                     pinentry.error_text = "podano błędny PIN zbyt wiele razy z rzędu"
-                    try:
-                        pinentry.show_message()
-                    except PinEntryCancelled:
+                    if pinentry.get_confirm() == False:
+                        print_tty("Device locked prompt cancelled")
+                elif ce.cause.code == CtapError.ERR.PIN_BLOCKED:
+                    print_tty("Too many attempts (device permanently locked)")
+                    # pinentry-gtk doesn't show this:
+                    pinentry.prompt = "Klucz zablokowany"
+                    pinentry.description = ("Nie można spróbować ponownie. " +
+                                            "Urządzenie musi zostać zresetowane " +
+                                            "do ustawień fabrycznych.")
+                    # pinentry-gtk doesn't show this:
+                    pinentry.error_text = "podano błędny PIN zbyt wiele razy z rzędu"
+                    if pinentry.get_confirm() == False:
                         print_tty("Device locked prompt cancelled")
                 else:
                     print_tty(ce.cause)

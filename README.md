@@ -57,7 +57,7 @@ $ systemctl --user enable keepassxc-fidovault-pinentry.service
   if stuff doesn't work, check if things like `DISPLAY`, `XAUTHORITY`, etc.
   [are being plumbed through correctly](https://wiki.archlinux.org/title/Systemd/User#DISPLAY_and_XAUTHORITY).
 - if you see assertion errors, set the pinentry executable explicitly:
-  `PynEntry(pinentry='/usr/bin/pinentry-…', ...)` – there's a bug in there
+  `PynEntry(executable='/usr/bin/pinentry-…', ...)` – there's a bug in there
 
 ## TODO
 
@@ -78,6 +78,12 @@ $ systemctl --user enable keepassxc-fidovault-pinentry.service
 - keepass database location is user-specific, but it's installed globally
 - figure out that `PynEntry` bug
 - fix that ugly `Thread` hack
+  - make it shut up at the very least
+- consider checking the locked status before asking for the PIN
+- companion tool for changing the PIN?
+- maybe default to pinentry-gnome3 out of the box?
+- make a demo video?
+- re-test every modified code path
 
 ## Original README
 
