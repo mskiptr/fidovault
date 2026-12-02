@@ -46,7 +46,7 @@ Now install the `fidovault-pinentry-gnome3` executable system-wide.
 Then install the two supporting files (tweaking them beforehand if it's needed).
 
 ```
-$ sudo pipx ensurepath
+$ sudo pipx ensurepath --global
 $ sudo pipx install --global 'git+https://github.com/mskiptr/fidovault.git@pinentry-gnome3'
 $ sudo install -Dm755 keepassxc-fidovault-pinentry.sh /usr/local/bin/keepassxc-fidovault-pinentry
 $ sudo install -Dm644 keepassxc-fidovault-pinentry.service /usr/local/lib/systemd/user/keepassxc-fidovault-pinentry.service
