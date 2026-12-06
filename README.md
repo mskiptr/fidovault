@@ -61,13 +61,16 @@ $ systemctl --user enable keepassxc-fidovault-pinentry.service
 
 ## TODO
 
-- there's still no special message if the device gets locked permanently
 - `smartard.target` works well if no similar device is ever connected;
   maybe we could have something more specific, yet still somewhat elegant?
   - rel: <https://stackoverflow.com/questions/73148448/how-to-start-systemd-user-service-when-device-is-removed-and-stop-it-when-devic>
   - rel: <https://unix.stackexchange.com/questions/790915/how-to-automatically-start-a-gui-application-when-plugging-in-a-usb-device>
   - rel: <https://unix.stackexchange.com/questions/528803/systemd-doesnt-stop-the-service-when-the-device-is-removed>
   - rel: <https://man.archlinux.org/man/systemd.device.5>
+- the systemd user service might be started when the user session is locked
+  (and possibly even when another user is currently logged in).
+  we can solve this by adding a logind check, or better yet with:
+  <https://sr.ht/~whynothugo/systemd-lock-handler/>
 - make the different features more suitable for FidoVault upstream
 - describe recommended KeePassXC settings
 - is pkill (and all other dependencies) installed by default?
